@@ -6,10 +6,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.*;
 import com.phokaia.events.TransactionCompleted;
 import com.phokaia.events.TransactionFailed;
+import com.phokaia.notification.dtos.NotificationDTO;
 import com.phokaia.notification.entities.*;
 import com.phokaia.notification.repositories.NotificationRepository;
 import java.util.List;
-import jakarta.transaction.TransactionScoped;
+
 
 import org.springframework.transaction.annotation.Transactional; 
 
@@ -43,7 +44,7 @@ public class NotificationService {
             event.toAccountCode(),
             event.transactionId(),
             NotificationType.TRANSFER_RECEIVED,
-            "You recieved" + amount + " to " + event.fromAccountCode());
+            "You recieved " + amount + " to " + event.fromAccountCode());
 
         notificationRepository.saveAll(List.of(sent, recieved));
 
@@ -63,12 +64,20 @@ public class NotificationService {
             event.fromAccountCode(),
             event.transactionId(),
             NotificationType.TRANSFER_FAILED,
-            "Transaction with amount of" + amount + " has been failed due to " + event.reason()
+            "Transaction with amount of  " + amount + "  to " + event.toAccountCode() + " failed: " + event.reason()
         );
 
         notificationRepository.save(failed);
 
         log.info("Created FAILED notifications for {}", event.transactionId());
+    }
+
+    @Transactional(readOnly = true)
+    public List<NotificationDTO.Response> getNotifications(String accountCode){
+        return notificationRepository.findByAccountCodeOrderByCreatedAtDesc(accountCode)
+            .stream()
+            .map(NotificationDTO.Response::from)
+            .toList();
     }
 
 }
