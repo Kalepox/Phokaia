@@ -40,15 +40,15 @@ public class NotificationService {
             NotificationType.TRANSFER_SENT,
             "You sent " + amount + " to " + event.toAccountCode());
 
-        Notification recieved = new Notification(
+        Notification received = new Notification(
             event.toAccountCode(),
             event.transactionId(),
             NotificationType.TRANSFER_RECEIVED,
-            "You recieved " + amount + " to " + event.fromAccountCode());
+            "You received " + amount + " from " + event.fromAccountCode());
 
-        notificationRepository.saveAll(List.of(sent, recieved));
+        notificationRepository.saveAll(List.of(sent, received));
 
-        log.info("Created SENT/RECIEVED notifications for {}", event.transactionId());
+        log.info("Created SENT/RECEIVED notifications for {}", event.transactionId());
     }
 
     @Transactional 
@@ -64,12 +64,12 @@ public class NotificationService {
             event.fromAccountCode(),
             event.transactionId(),
             NotificationType.TRANSFER_FAILED,
-            "Transaction with amount of  " + amount + "  to " + event.toAccountCode() + " failed: " + event.reason()
+            "Your transfer of " + amount + " to " + event.toAccountCode() + " failed: " + event.reason()
         );
 
         notificationRepository.save(failed);
 
-        log.info("Created FAILED notifications for {}", event.transactionId());
+        log.info("Created FAILED notification for {}", event.transactionId());
     }
 
     @Transactional(readOnly = true)
