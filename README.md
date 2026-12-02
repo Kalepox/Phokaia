@@ -14,7 +14,8 @@ Outside communication happens through Data Transfer Objects.
 
 ```mermaid
 flowchart LR
-    client([Client / Swagger UI])
+    client([Client])
+    gw[api-gateway :8080]
 
     subgraph AS[account-service :8081]
         AC[Controllers] --> ASV[Services] --> AR[Repositories]
@@ -36,9 +37,10 @@ flowchart LR
     ndb[(notification-db<br/>Postgres :5434)]
     kafka{{Kafka :9092}}
 
-    client -->|"REST + DTOs"| AC
-    client -->|"REST + DTOs"| TC
-    client -->|"REST + DTOs"| NC
+    client -->|"REST + DTOs: /api/..."| gw
+    gw -->|"/api/accounts, /api/customers"| AC
+    gw -->|"/api/transactions"| TC
+    gw -->|"/api/notifications"| NC
     AR --> adb
     TR --> tdb
     NR --> ndb
@@ -49,6 +51,7 @@ flowchart LR
     kafka -->|"transaction.completed / failed"| NL
 ```
 
+- **One entry point:** clients only talk to the API gateway on port 8080, which routes each `/api/...` path to the right service.
 - **Each service owns its own database.** No service reads another service's tables.
 - **REST at the edge, events inside:** clients call services over HTTP with DTOs; services talk to each other only through Kafka events.
 - **Shared contract:** event records and topic names live in the `common-events` module, the only code shared between services.
@@ -63,15 +66,18 @@ A transfer is a choreography saga: no central coordinator, each service reacts t
 ```mermaid
 sequenceDiagram
     actor Client
+    participant GW as api-gateway
     participant TS as transaction-service
     participant K as Kafka
     participant AS as account-service
     participant NS as notification-service
 
-    Client->>TS: POST /transactions/transfer
+    Client->>GW: POST /api/transactions/transfer
+    GW->>TS: POST /transactions/transfer
     TS->>TS: save transaction as PENDING
     TS->>K: TransactionRequested
-    TS-->>Client: 202 Accepted (PENDING)
+    TS-->>GW: 202 Accepted (PENDING)
+    GW-->>Client: 202 Accepted (PENDING)
     K->>AS: TransactionRequested
     AS->>AS: skip if already processed, else debit + credit in one DB transaction
     AS->>K: TransactionCompleted or TransactionFailed
@@ -79,8 +85,10 @@ sequenceDiagram
     TS->>TS: mark COMPLETED or FAILED
     K->>NS: result event
     NS->>NS: create notifications for sender and recipient
-    Client->>TS: GET /transactions/{id}
-    TS-->>Client: COMPLETED or FAILED
+    Client->>GW: GET /api/transactions/{id}
+    GW->>TS: GET /transactions/{id}
+    TS-->>GW: COMPLETED or FAILED
+    GW-->>Client: COMPLETED or FAILED
 ```
 
 ---
@@ -98,6 +106,20 @@ Every service follows the same layered structure. Calls only go downward.
 | **DTO** | Shape of the JSON clients send and receive | (used by controller and service) |
 | **Kafka** | Producers and listeners: the event entry and exit doors | Kafka, Service |
 | **Exceptions** | `GlobalExceptionHandler` turns exceptions into `ProblemDetail` responses | (cross-cutting) |
+
+The endpoint paths below are the services' own paths. Through the gateway, add the `/api` prefix: `GET /accounts/{accountCode}` becomes `GET http://localhost:8080/api/accounts/{accountCode}`.
+
+### api-gateway (port 8080)
+
+Spring Cloud Gateway (Server MVC). It contains no business logic, only routing configuration in `application.properties`.
+
+| Route | Path predicate | Forwarded to | Filter |
+|---|---|---|---|
+| `account-service` | `/api/accounts/**`, `/api/customers/**` | `http://localhost:8081` | `StripPrefix=1` |
+| `transaction-service` | `/api/transactions/**` | `http://localhost:8082` | `StripPrefix=1` |
+| `notification-service` | `/api/notifications/**` | `http://localhost:8083` | `StripPrefix=1` |
+
+`StripPrefix=1` removes the leading `/api` before forwarding. Any path that matches no route returns 404 from the gateway.
 
 ### account-service (port 8081, database `accountdb`)
 
@@ -203,6 +225,16 @@ docker compose up -d                                   # Postgres x3, Kafka, Kaf
 ./mvnw -pl account-service spring-boot:run             # http://localhost:8081/swagger-ui.html
 ./mvnw -pl transaction-service spring-boot:run         # http://localhost:8082/swagger-ui.html
 ./mvnw -pl notification-service spring-boot:run        # http://localhost:8083/swagger-ui.html
+./mvnw -pl api-gateway spring-boot:run                 # entry point: http://localhost:8080/api/...
+```
+
+Example through the gateway:
+
+```bash
+curl "http://localhost:8080/api/accounts?customerCode=CUS88855185"
+curl -X POST http://localhost:8080/api/transactions/transfer \
+     -H "Content-Type: application/json" \
+     -d '{"fromAccountCode":"TRYCUS88855185","toAccountCode":"TRYCUS67062015","amount":2}'
 ```
 
 Kafka UI: http://localhost:8090
