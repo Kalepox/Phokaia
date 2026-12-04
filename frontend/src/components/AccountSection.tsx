@@ -37,6 +37,11 @@ function AccountSection() {
 
   function handleOpen(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
+    
+    if (!customerCode.trim()) {
+      setError('Enter a customer code above first');
+      return;
+    }
     run(async () => {
       await openAccount(customerCode, currencyType);
       await loadAccounts(customerCode);
@@ -58,7 +63,7 @@ function AccountSection() {
 
       {/* 1. Show a customer's accounts, and open a new one for them */}
       <form onSubmit={handleShow}>
-        <input placeholder="Customer code" value={customerCode} onChange={e => setCustomerCode(e.target.value)} />
+        <input required placeholder="Customer code" value={customerCode} onChange={e => setCustomerCode(e.target.value)} />
         <button type="submit">Show accounts</button>
       </form>
 
@@ -73,8 +78,8 @@ function AccountSection() {
 
       {/* 2. Deposit into any account */}
       <form onSubmit={handleDeposit}>
-        <input placeholder="Account code" value={accountCode} onChange={e => setAccountCode(e.target.value)} />
-        <input placeholder="Amount" type="number" min="0.01" step="0.01" value={amount} onChange={e => setAmount(e.target.value)} />
+        <input required placeholder="Account code" value={accountCode} onChange={e => setAccountCode(e.target.value)} />
+        <input required placeholder="Amount" type="number" min="0.01" step="0.01" value={amount} onChange={e => setAmount(e.target.value)} />
         <button type="submit">Deposit</button>
       </form>
 

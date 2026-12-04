@@ -25,8 +25,8 @@ function CustomerSection() {
     <section>
       <h2>Customers</h2>
       <form onSubmit={handleSubmit}>
-        <input placeholder="Name" value={name} onChange={e => setName(e.target.value)} />
-        <input placeholder="Surname" value={surname} onChange={e => setSurname(e.target.value)} />
+        <input required placeholder="Name" value={name} onChange={e => setName(e.target.value)} />
+        <input required placeholder="Surname" value={surname} onChange={e => setSurname(e.target.value)} />
         <button type="submit">Create customer</button>
       </form>
 
