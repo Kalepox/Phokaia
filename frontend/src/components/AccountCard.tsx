@@ -1,13 +1,12 @@
 import type { Account } from '../types';
 
 function AccountCard({ account }: { account: Account }) {
-
-  return(
-    <div className ="account-card">
-        <h2>Accounts</h2>
-        <p><strong>{account.accountCode}</strong></p>
-        <p>{account.balance.toFixed(2)}{account.currencyType}</p>
-
+  return (
+    <div className="account-card">
+      <span className="code">{account.accountCode}</span>
+      <span className="balance">
+        {account.balance.toFixed(2)} <span className="currency">{account.currencyType}</span>
+      </span>
     </div>
   );
 }

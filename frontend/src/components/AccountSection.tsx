@@ -58,8 +58,9 @@ function AccountSection() {
   }
 
   return (
-    <section>
+    <section className="card">
       <h2>Accounts</h2>
+      <p className="hint">account-service · one account per currency per customer</p>
 
       {/* 1. Show a customer's accounts, and open a new one for them */}
       <form onSubmit={handleShow}>
@@ -73,7 +74,7 @@ function AccountSection() {
           <option value="USD">USD</option>
           <option value="EUR">EUR</option>
         </select>
-        <button type="submit">Open account for this customer</button>
+        <button type="submit" className="secondary">Open account for this customer</button>
       </form>
 
       {/* 2. Deposit into any account */}
@@ -86,9 +87,13 @@ function AccountSection() {
       {error && <p className="error">{error}</p>}
 
       {/* 3. The list: one AccountCard per account */}
-      {accounts.map(account => (
-        <AccountCard key={account.accountCode} account={account} />
-      ))}
+      {accounts.length > 0 && (
+        <div className="account-list">
+          {accounts.map(account => (
+            <AccountCard key={account.accountCode} account={account} />
+          ))}
+        </div>
+      )}
     </section>
   );
 }

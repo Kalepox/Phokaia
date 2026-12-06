@@ -22,16 +22,23 @@ function CustomerSection() {
   }
 
   return (
-    <section>
+    <section className="card">
       <h2>Customers</h2>
+      <p className="hint">account-service · POST /customers</p>
+
       <form onSubmit={handleSubmit}>
         <input required placeholder="Name" value={name} onChange={e => setName(e.target.value)} />
         <input required placeholder="Surname" value={surname} onChange={e => setSurname(e.target.value)} />
         <button type="submit">Create customer</button>
       </form>
 
-      {created && <p>Created {created.name} {created.surname}: <strong>{created.customerCode}</strong></p>}
       {error && <p className="error">{error}</p>}
+
+      {created && (
+        <p className="success">
+          Created {created.name} {created.surname}: <span className="code">{created.customerCode}</span>
+        </p>
+      )}
     </section>
   );
 }

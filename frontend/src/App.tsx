@@ -8,7 +8,7 @@ function App() {
   return (
     <>
       <Header />
-      <main>
+      <main className="grid">
         <CustomerSection />
         <AccountSection />
         <TransferSection />
