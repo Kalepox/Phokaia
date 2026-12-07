@@ -215,20 +215,49 @@ Topic names are defined once in `KafkaTopics`. The `transactionId` is the Kafka 
 
 ---
 
-## Running locally
+## Running it
 
-Requirements: Java 21, Docker Desktop.
+### Everything in Docker (one command)
+
+Requirements: Docker Desktop only.
 
 ```bash
-docker compose up -d                                   # Postgres x3, Kafka, Kafka UI
+docker compose up -d --build
+```
+
+The first build takes a few minutes. Then open:
+
+| What | URL |
+|---|---|
+| Web app | `http://localhost:3000` |
+| API gateway | `http://localhost:8080/api/...` |
+| Swagger UI per service | `http://localhost:8081/swagger-ui.html` (8082, 8083 likewise) |
+| Kafka UI | `http://localhost:8090` |
+
+Stop with `docker compose down` (add `-v` to also delete the database data).
+
+How it's packaged:
+
+- **One multi-stage `Dockerfile` for all Java services**, selected with the `MODULE` build argument: a JDK stage builds the jar with the Maven wrapper, and a small Alpine JRE stage runs it as a non-root user.
+- **The frontend** is built with Node and served by **nginx**, which also proxies `/api` to the gateway, so the browser sees a single origin and no CORS setup is needed.
+- **Configuration through environment variables:** inside Docker, services reach each other by container name (`account-db`, `kafka:29092`, `account-service:8081`); `application.properties` keeps the `localhost` defaults for running outside Docker.
+- **Health checks:** each service waits until its database and Kafka are healthy before it starts.
+
+### Local development
+
+Requirements: Java 21, Node.js, Docker Desktop.
+
+```bash
+docker compose up -d account-db transaction-db notification-db kafka kafka-ui   # infrastructure only
 ./mvnw -pl common-events -am install                   # once, and after changing common-events
 ./mvnw -pl account-service spring-boot:run             # http://localhost:8081/swagger-ui.html
 ./mvnw -pl transaction-service spring-boot:run         # http://localhost:8082/swagger-ui.html
 ./mvnw -pl notification-service spring-boot:run        # http://localhost:8083/swagger-ui.html
-./mvnw -pl api-gateway spring-boot:run                 # entry point: http://localhost:8080/api/...
+./mvnw -pl api-gateway spring-boot:run                 # http://localhost:8080/api/...
+cd frontend && npm install && npm run dev              # http://localhost:5173 (proxies /api to the gateway)
 ```
 
-Example through the gateway:
+Example through the gateway (use account codes you created first):
 
 ```bash
 curl "http://localhost:8080/api/accounts?customerCode=CUS88855185"
@@ -236,5 +265,3 @@ curl -X POST http://localhost:8080/api/transactions/transfer \
      -H "Content-Type: application/json" \
      -d '{"fromAccountCode":"TRYCUS88855185","toAccountCode":"TRYCUS67062015","amount":2}'
 ```
-
-Kafka UI: http://localhost:8090
