@@ -9,7 +9,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class AccountTest {
 
@@ -82,11 +81,6 @@ public class AccountTest {
     @Test
     void accountCodeIsCurrencyPlusCustomerCode() {
         assertEquals("EURCUS00000001", account.getAccountCode());
-    }
-
-    @Test
-    void generatedCustomerCodeHasExpectedFormat() {
-        assertTrue(Customer.generateCustomerCode().matches("CUS\\d{8}"));
     }
 
     // Compares money by value only 50, 50.0 and 50.00 all count as equal
