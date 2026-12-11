@@ -1,3 +1,7 @@
+const STACK = ['Spring Boot', 'Apache Kafka', 'PostgreSQL', 'API Gateway', 'React'];
+
+const FLOW = ['Transfer request', 'API Gateway', 'transaction-service', 'Kafka', 'account-service', 'Result + notifications'];
+
 function Header() {
   return (
     <header className="header">
@@ -6,10 +10,19 @@ function Header() {
           <span className="logo" aria-hidden="true">Φ</span>
           <div>
             <h1>Bank of Phokaia</h1>
-            <p>Spring Boot microservices · Apache Kafka · API Gateway</p>
+            <p>Event-driven microservice banking platform</p>
           </div>
         </div>
-        <span className="gateway-chip">via gateway :8080/api</span>
+        <ul className="stack">
+          {STACK.map(item => <li key={item}>{item}</li>)}
+        </ul>
+      </div>
+
+      {/* How one transfer travels through the system */}
+      <div className="flow-strip">
+        <ol className="flow">
+          {FLOW.map(step => <li key={step}>{step}</li>)}
+        </ol>
       </div>
     </header>
   );

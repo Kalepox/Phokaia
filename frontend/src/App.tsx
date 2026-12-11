@@ -14,6 +14,9 @@ function App() {
         <TransferSection />
         <NotificationSection />
       </main>
+      <footer className="footer">
+        Bank of Phokaia · portfolio project · Java 21, Spring Boot, Apache Kafka, PostgreSQL, React
+      </footer>
     </>
   );
 }
