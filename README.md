@@ -1,5 +1,7 @@
 # Bank of Phokaia
 
+[![CI](https://github.com/Kalepox/Phokaia/actions/workflows/ci.yml/badge.svg)](https://github.com/Kalepox/Phokaia/actions/workflows/ci.yml)
+
 Bank of Phokaia is a Java 21 Spring Boot based software.
 
 It runs on a microservice architecture with 4 main services that run on Docker containers.
@@ -7,6 +9,24 @@ It runs on a microservice architecture with 4 main services that run on Docker c
 Services communicate with each other by means of Kafka events.
 
 Outside communication happens through Data Transfer Objects.
+
+**Tech stack:** Java 21 · Spring Boot 4 · Spring Data JPA · Spring Cloud Gateway · Apache Kafka · PostgreSQL · React + TypeScript · Docker Compose · JUnit 5 · Mockito · Testcontainers · GitHub Actions
+
+![A transfer in the web app: the account, the completed transfer and the recipient's notification](docs/screenshots/transfer-flow.png)
+
+*A complete transfer: accepted as `PENDING`, processed asynchronously through Kafka, and updated to `COMPLETED` on the page by itself. The recipient's notification appears in section 4.*
+
+---
+
+## Screenshots
+
+**Error handling.** Errors from the services (RFC 9457 `ProblemDetail`) are shown in the UI as they are, here an unknown customer code.
+
+![Error handling](docs/screenshots/error-handling.png)
+
+**Multiple currencies.** A customer can hold one account per currency; a transfer is only allowed between accounts with the same currency.
+
+![Accounts in two currencies](docs/screenshots/multi-currency-accounts.png)
 
 ---
 
@@ -265,3 +285,66 @@ curl -X POST http://localhost:8080/api/transactions/transfer \
      -H "Content-Type: application/json" \
      -d '{"fromAccountCode":"TRYCUS88855185","toAccountCode":"TRYCUS67062015","amount":2}'
 ```
+
+---
+
+## Testing
+
+```bash
+./mvnw verify          # all modules, all tests (Docker must be running for the integration tests)
+```
+
+39 tests in three layers:
+
+| Kind | Tools | What they cover |
+|---|---|---|
+| **Entity unit tests** | JUnit 5, AssertJ | The domain rules: no overdraft, no transfer between currencies, a failed transfer changes neither balance, a finished transaction never changes status, the customer code format |
+| **Service unit tests** | JUnit 5, Mockito | The business logic with mocked repositories: a transfer moves money or returns `TransactionFailed` with a reason; duplicate Kafka events are skipped (idempotency); result events update the transaction status; completed and failed transfers create the right notifications |
+| **Integration tests** | Spring Boot Test, Testcontainers | Each service starts against a throwaway PostgreSQL and Kafka in Docker, which proves the JPA mapping, the derived queries and the Kafka configuration work against the real systems |
+
+| Service | Tests |
+|---|---|
+| account-service | 21 (`AccountTest`, `CustomerTest`, `TransferServiceTest`, integration test) |
+| transaction-service | 13 (`TransactionTest`, `TransactionServiceTest`, integration test) |
+| notification-service | 5 (`NotificationServiceTest`, integration test) |
+
+### Continuous integration
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on every push and pull request to `develop` and `main`, with three jobs in parallel:
+
+| Job | Runs |
+|---|---|
+| Backend | `./mvnw verify`: all 39 tests, including Testcontainers (GitHub's runners have Docker); test reports are kept as an artifact |
+| Frontend | `npm ci`, lint, TypeScript type check and production build |
+| Docker | `docker compose build`: all five images still build |
+
+---
+
+## Security considerations
+
+This is a local demo setup. It deliberately keeps security simple, and these are the gaps a production deployment would close:
+
+| Area | In this project | In production |
+|---|---|---|
+| **Authentication** | None: anyone who can reach the API can move money between any accounts | OAuth2 / OpenID Connect with JWTs, checked at the API gateway, plus a check that the caller owns the sender account |
+| **Kafka** | `PLAINTEXT`: unencrypted, no authentication | `SASL_SSL` (TLS + authentication), and per-topic ACLs so only transaction-service may produce to `transaction.requested` |
+| **Secrets** | Demo database passwords in `docker-compose.yml` | A secrets manager (e.g. Vault or a cloud secret store), injected at runtime |
+| **Exposure** | Swagger UI, Kafka UI and every service port are reachable from the host | Only the gateway is public; services, databases and Kafka stay on a private network; Swagger is disabled |
+
+Already in place:
+
+- **Data minimization:** events carry only account codes, amounts and a transaction id, with no names or personal data.
+- **Trusted packages for JSON deserialization:** Kafka consumers only create objects from `com.phokaia.events`.
+- **Validation at every edge:** request DTOs are validated, and the entities enforce their own rules again (no overdraft, no currency mismatch).
+- **Containers run as a non-root user.**
+
+---
+
+## Known limitations
+
+- **Dual write.** Saving to the database and publishing to Kafka are two separate steps. If a service crashes between them, the event is lost and the transfer stays `PENDING`. The standard fix is the **Transactional Outbox pattern**: write the event to an outbox table in the same database transaction, and publish it from there.
+- **No timeout for `PENDING` transfers.** Nothing resolves a transfer whose result never arrives. A scheduled job could mark old `PENDING` transfers as failed, or reconcile them with account-service.
+- **Polling instead of push.** The web app polls the transfer status every second. WebSockets or server-sent events would push the update instead.
+- **Customer code race.** Two simultaneous sign-ups could generate the same random code. The primary key rejects the second one, so data stays correct, but that request fails; a retry on duplicate-key errors or a database sequence would remove it.
+- **Single Kafka broker without a volume.** Kafka runs as one node with replication factor 1, and its messages are lost on `docker compose down`. Production would use a multi-broker cluster with persistent storage.
+- **No currency conversion.** Transfers are only allowed between accounts with the same currency.
